@@ -1,0 +1,387 @@
+
+
+
+local Services = {
+    Players = game:GetService("Players"),
+    RunService = game:GetService("RunService"),
+    VirtualInputManager = game:GetService("VirtualInputManager"),
+    StarterGui = game:GetService("StarterGui"),
+    TweenService = game:GetService("TweenService"),
+    UserInputService = game:GetService("UserInputService"),
+    CoreGui = game:GetService("CoreGui")
+}
+
+
+local Client = {
+    Player = Services.Players.LocalPlayer,
+    Character = nil,
+    HRP = nil
+}
+
+
+local function InitCharacter()
+    Client.Character = Client.Player.Character or Client.Player.CharacterAdded:Wait()
+    Client.HRP = Client.Character:WaitForChild("HumanoidRootPart")
+end
+InitCharacter()
+
+
+Services.StarterGui:SetCore("SendNotification", {
+    Title = "FR HUB V5",
+    Text = "Auto Parry Trial version Loaded",
+    Icon = "rbxassetid://135351041318579",
+    Duration = 10,
+    Button1 = "OK"
+})
+
+
+local Config = {
+    Enabled = false,
+    Version = "5.0.0-Trial",
+    Settings = {
+        DetectionRange = 0.55,  
+        Cooldown = 1.0,         
+        VisualFeedback = true
+    },
+    Theme = {
+        Primary = Color3.fromRGB(255, 0, 100),
+        Secondary = Color3.fromRGB(0, 255, 200),
+        Background = Color3.fromRGB(20, 20, 30),
+        Text = Color3.fromRGB(255, 255, 255)
+    }
+}
+
+
+local State = {
+    IsParried = false,
+    LastParry = 0,
+    Connection = nil
+}
+
+
+local UI = {
+    Main = nil,
+    Toggle = nil,
+    Indicator = nil,
+    Status = nil
+}
+
+
+function UI:Initialize()
+    self.Main = Instance.new("ScreenGui")
+    self.Main.Name = "FR_HUB_V5_TRIAL"
+    self.Main.Parent = Services.CoreGui
+    self.Main.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+    self.Main.ResetOnSpawn = false
+    
+   
+    local MainFrame = Instance.new("Frame")
+    MainFrame.Name = "MainContainer"
+    MainFrame.Size = UDim2.new(0, 280, 0, 160)
+    MainFrame.Position = UDim2.new(0.5, -140, 0.1, 0)
+    MainFrame.BackgroundColor3 = Config.Theme.Background
+    MainFrame.BorderSizePixel = 0
+    MainFrame.Parent = self.Main
+    
+    local Corner = Instance.new("UICorner")
+    Corner.CornerRadius = UDim.new(0, 12)
+    Corner.Parent = MainFrame
+    
+    local Gradient = Instance.new("UIGradient")
+    Gradient.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, Config.Theme.Background),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(30, 30, 45))
+    })
+    Gradient.Rotation = 45
+    Gradient.Parent = MainFrame
+    
+
+    local Shadow = Instance.new("ImageLabel")
+    Shadow.Name = "Shadow"
+    Shadow.AnchorPoint = Vector2.new(0.5, 0.5)
+    Shadow.BackgroundTransparency = 1
+    Shadow.Position = UDim2.new(0.5, 0, 0.5, 4)
+    Shadow.Size = UDim2.new(1, 20, 1, 20)
+    Shadow.ZIndex = -1
+    Shadow.Image = "rbxassetid://6014261993"
+    Shadow.ImageColor3 = Color3.new(0, 0, 0)
+    Shadow.ImageTransparency = 0.5
+    Shadow.Parent = MainFrame
+    
+    
+    local TitleBar = Instance.new("Frame")
+    TitleBar.Name = "TitleBar"
+    TitleBar.Size = UDim2.new(1, 0, 0, 35)
+    TitleBar.BackgroundColor3 = Config.Theme.Primary
+    TitleBar.BorderSizePixel = 0
+    TitleBar.Parent = MainFrame
+    
+    local TitleCorner = Instance.new("UICorner")
+    TitleCorner.CornerRadius = UDim.new(0, 12)
+    TitleCorner.Parent = TitleBar
+    
+    local Fixer = Instance.new("Frame")
+    Fixer.Size = UDim2.new(1, 0, 0.5, 0)
+    Fixer.Position = UDim2.new(0, 0, 0.5, 0)
+    Fixer.BackgroundColor3 = Config.Theme.Primary
+    Fixer.BorderSizePixel = 0
+    Fixer.Parent = TitleBar
+    
+    
+    local Title = Instance.new("TextLabel")
+    Title.Name = "Title"
+    Title.Size = UDim2.new(1, -10, 1, 0)
+    Title.Position = UDim2.new(0, 10, 0, 0)
+    Title.BackgroundTransparency = 1
+    Title.Text = "FR HUB TRIAL SCRIPT V5"
+    Title.TextColor3 = Config.Theme.Text
+    Title.TextSize = 14
+    Title.Font = Enum.Font.GothamBold
+    Title.TextXAlignment = Enum.TextXAlignment.Left
+    Title.Parent = TitleBar
+    
+
+    local VersionBadge = Instance.new("TextLabel")
+    VersionBadge.Name = "Version"
+    VersionBadge.Size = UDim2.new(0, 50, 0, 18)
+    VersionBadge.Position = UDim2.new(1, -55, 0.5, -9)
+    VersionBadge.BackgroundColor3 = Config.Theme.Secondary
+    VersionBadge.Text = "TRIAL"
+    VersionBadge.TextColor3 = Config.Theme.Background
+    VersionBadge.TextSize = 10
+    VersionBadge.Font = Enum.Font.GothamBold
+    VersionBadge.Parent = TitleBar
+    
+    local BadgeCorner = Instance.new("UICorner")
+    BadgeCorner.CornerRadius = UDim.new(0, 4)
+    BadgeCorner.Parent = VersionBadge
+    
+  
+    self.Toggle = Instance.new("TextButton")
+    self.Toggle.Name = "ActivationButton"
+    self.Toggle.Size = UDim2.new(0.9, 0, 0, 45)
+    self.Toggle.Position = UDim2.new(0.05, 0, 0.35, 0)
+    self.Toggle.BackgroundColor3 = Config.Theme.Primary
+    self.Toggle.Text = "AUTO PARRY: OFF"
+    self.Toggle.TextColor3 = Config.Theme.Text
+    self.Toggle.TextSize = 16
+    self.Toggle.Font = Enum.Font.GothamBold
+    self.Toggle.Parent = MainFrame
+    
+    local ToggleCorner = Instance.new("UICorner")
+    ToggleCorner.CornerRadius = UDim.new(0, 8)
+    ToggleCorner.Parent = self.Toggle
+    
+    local ToggleGradient = Instance.new("UIGradient")
+    ToggleGradient.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, Config.Theme.Primary),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(200, 0, 80))
+    })
+    ToggleGradient.Parent = self.Toggle
+    
+
+    local StatusFrame = Instance.new("Frame")
+    StatusFrame.Name = "StatusFrame"
+    StatusFrame.Size = UDim2.new(0.9, 0, 0, 30)
+    StatusFrame.Position = UDim2.new(0.05, 0, 0.75, 0)
+    StatusFrame.BackgroundColor3 = Color3.fromRGB(40, 40, 55)
+    StatusFrame.BorderSizePixel = 0
+    StatusFrame.Parent = MainFrame
+    
+    local StatusCorner = Instance.new("UICorner")
+    StatusCorner.CornerRadius = UDim.new(0, 6)
+    StatusCorner.Parent = StatusFrame
+    
+    self.Status = Instance.new("TextLabel")
+    self.Status.Name = "StatusText"
+    self.Status.Size = UDim2.new(1, 0, 1, 0)
+    self.Status.BackgroundTransparency = 1
+    self.Status.Text = "● System Standby"
+    self.Status.TextColor3 = Color3.fromRGB(150, 150, 150)
+    self.Status.TextSize = 12
+    self.Status.Font = Enum.Font.Gotham
+    self.Status.Parent = StatusFrame
+    
+  
+    self.Indicator = Instance.new("Frame")
+    self.Indicator.Name = "VisualIndicator"
+    self.Indicator.Size = UDim2.new(0, 120, 0, 120)
+    self.Indicator.Position = UDim2.new(0.5, -60, 0.5, -60)
+    self.Indicator.BackgroundTransparency = 1
+    self.Indicator.Visible = false
+    self.Indicator.Parent = self.Main
+    
+    local IndicatorRing = Instance.new("ImageLabel")
+    IndicatorRing.Name = "Ring"
+    IndicatorRing.Size = UDim2.new(1, 0, 1, 0)
+    IndicatorRing.BackgroundTransparency = 1
+    IndicatorRing.Image = "rbxassetid://1455732457"
+    IndicatorRing.ImageColor3 = Config.Theme.Primary
+    IndicatorRing.ImageTransparency = 0.4
+    IndicatorRing.Parent = self.Indicator
+    
+    local CenterDot = Instance.new("Frame")
+    CenterDot.Size = UDim2.new(0, 8, 0, 8)
+    CenterDot.Position = UDim2.new(0.5, -4, 0.5, -4)
+    CenterDot.BackgroundColor3 = Config.Theme.Secondary
+    CenterDot.BorderSizePixel = 0
+    CenterDot.Parent = self.Indicator
+    
+    local DotCorner = Instance.new("UICorner")
+    DotCorner.CornerRadius = UDim.new(1, 0)
+    DotCorner.Parent = CenterDot
+    
+
+    local dragging = false
+    local dragStart = nil
+    local startPos = nil
+    
+    TitleBar.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = true
+            dragStart = input.Position
+            startPos = MainFrame.Position
+        end
+    end)
+    
+    TitleBar.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = false
+        end
+    end)
+    
+    Services.UserInputService.InputChanged:Connect(function(input)
+        if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+            local delta = input.Position - dragStart
+            MainFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+        end
+    end)
+    
+
+    self.Toggle.MouseButton1Click:Connect(function()
+        Config.Enabled = not Config.Enabled
+        self:UpdateState()
+    end)
+    
+    self:UpdateState()
+end
+
+function UI:UpdateState()
+    if Config.Enabled then
+        self.Toggle.Text = "AUTO PARRY: ON"
+        self.Toggle.BackgroundColor3 = Config.Theme.Secondary
+        self.Status.Text = "● System Active"
+        self.Status.TextColor3 = Config.Theme.Secondary
+        self.Indicator.Visible = true
+        
+        Services.TweenService:Create(self.Toggle, TweenInfo.new(0.3), {
+            BackgroundColor3 = Config.Theme.Secondary
+        }):Play()
+    else
+        self.Toggle.Text = "AUTO PARRY: OFF"
+        self.Status.Text = "● System Standby"
+        self.Status.TextColor3 = Color3.fromRGB(150, 150, 150)
+        self.Indicator.Visible = false
+        
+        Services.TweenService:Create(self.Toggle, TweenInfo.new(0.3), {
+            BackgroundColor3 = Config.Theme.Primary
+        }):Play()
+    end
+end
+
+
+local Core = {
+    BallsFolder = workspace:WaitForChild("Balls")
+}
+
+function Core:GetBall()
+    for _, Ball in ipairs(self.BallsFolder:GetChildren()) do
+        if Ball:GetAttribute("realBall") then
+            return Ball
+        end
+    end
+    return nil
+end
+
+function Core:ResetConnection()
+    if State.Connection then
+        State.Connection:Disconnect()
+        State.Connection = nil
+    end
+end
+
+
+workspace.Balls.ChildAdded:Connect(function()
+    local Ball = Core:GetBall()
+    if not Ball then return end
+    Core:ResetConnection()
+    State.Connection = Ball:GetAttributeChangedSignal("target"):Connect(function()
+        State.IsParried = false
+    end)
+end)
+
+
+Services.RunService.PreSimulation:Connect(function()
+    if not Config.Enabled then 
+        if UI.Indicator then UI.Indicator.Visible = false end
+        return 
+    end
+    
+    local Ball = Core:GetBall()
+    local HRP = Client.HRP
+    
+    if not Ball or not HRP then
+        if UI.Indicator then UI.Indicator.Visible = false end
+        return
+    end
+    
+    local Speed = Ball.zoomies.VectorVelocity.Magnitude
+    local Distance = (HRP.Position - Ball.Position).Magnitude
+    
+
+    if UI.Indicator and Ball:GetAttribute("target") == Client.Player.Name then
+        UI.Indicator.Visible = true
+    elseif UI.Indicator then
+        UI.Indicator.Visible = false
+    end
+    
+
+    if Ball:GetAttribute("target") == Client.Player.Name 
+       and not State.IsParried 
+       and Distance / Speed <= Config.Settings.DetectionRange then
+        
+        
+        Services.VirtualInputManager:SendMouseButtonEvent(0, 0, 0, true, game, 0)
+        
+        State.IsParried = true
+        State.LastParry = tick()
+        
+        
+        if UI.Indicator then
+            local ring = UI.Indicator:FindFirstChild("Ring")
+            if ring then
+                ring.ImageColor3 = Config.Theme.Secondary
+                task.delay(0.15, function()
+                    ring.ImageColor3 = Config.Theme.Primary
+                end)
+            end
+        end
+    end
+    
+    
+    if State.IsParried and (tick() - State.LastParry) >= Config.Settings.Cooldown then
+        State.IsParried = false
+    end
+end)
+
+
+Client.Player.CharacterAdded:Connect(function(newChar)
+    Client.Character = newChar
+    Client.HRP = newChar:WaitForChild("HumanoidRootPart")
+end)
+
+
+UI:Initialize()
+
+print("[FR HUB] V5 Trial initialized")
+print(" كسمك يلي تشوف الكونسول تراني مو ذكاء اصطناعي جالس اختبر السكربت ")
